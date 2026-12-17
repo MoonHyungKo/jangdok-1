@@ -114,8 +114,9 @@ input[type=range]::-moz-range-thumb{width:12px;height:12px;border-radius:50%;bac
 body.hud-min #panel{display:none}
 body.hud-min #hud{grid-template-columns:minmax(0,1fr);}
 body.hud-min .logcard,body.hud-min .metrics{display:none}
-body.hud-min .controls .ctrl-row:not(:last-child){display:none}
+body.hud-min .controls .ctrl-row:not(.row-last){display:none}
 body.hud-min #hud{left:auto;right:16px;bottom:16px;width:190px}
+body.hud-min #credit-inline{display:none}
 
 /* ---------- mobile ---------- */
 @media (max-width:900px){
