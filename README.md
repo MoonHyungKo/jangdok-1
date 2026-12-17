@@ -44,6 +44,7 @@ switch on **Auto** and simply watch the robot decide.
 | Speed ×1 / ×2 / ×4 / Pause | Simulation time scale |
 | Click / tap a jar | Open or close that jar's lid |
 | Drag, wheel / pinch | Free orbit and zoom (OrbitControls) |
+| EN / 한국어 (top right) | Switch the interface language — Korean is the default for Korean browsers, English otherwise |
 
 ## How it works
 
@@ -66,9 +67,21 @@ rain first (close), 08–16 h clear (open), after 17:00 (close all), and a stir 
 simulated hours. Its decisions are written to the action log, so the reasoning is visible.
 
 **Rendering budget**
-Static files only, Three.js r160 vendored locally (works offline). Around 378 k triangles
-and ~60 draw calls at 1280×800; the source meshes are decimated on load by vertex
+Static files only, Three.js r160 vendored locally (works offline). Around 386 k triangles
+and ~65 draw calls at 1600×900; the source meshes are decimated on load by vertex
 clustering (`js/assets.js`) to 1/3 – 1/5 of their original triangle count.
+
+**Language**
+Every label, jar name, status, log line and caption exists in Korean and English
+(`js/i18n.js`). A Korean browser starts in Korean and everything else in English; the chip
+in the top-right corner switches at any time.
+
+**Verified against the live URL**
+The deployed site was checked in a headless browser at 1600×900, 834×1112 and 390×844:
+every script, GLB and the favicon return HTTP 200, zero console or runtime errors, and each
+control was exercised programmatically — time scrub, four weather states, auto/manual,
+speed cycle, lid open/close, stirring, four camera presets, panel collapse, bench collision,
+and the autonomy rule that closes open lids when rain starts.
 
 ## The AI pipeline (this is the point of the piece)
 
@@ -109,8 +122,8 @@ step and no network dependency — Three.js r160 lives in `vendor/`.
 ## File structure
 
 ```
-index.html  styles.css  .nojekyll
-js/        config.js  main.js  scene.js  weather.js  jars.js  robot.js  hud.js  assets.js  util.js
+index.html  styles.css  .nojekyll  favicon.svg
+js/        config.js  main.js  scene.js  weather.js  jars.js  robot.js  hud.js  assets.js  util.js  i18n.js
 vendor/    three.module.js  GLTFLoader.js  OrbitControls.js  BufferGeometryUtils.js
 assets/    robot.glb  arm-link.glb  gripper.glb  jar.glb  lid.glb  bench.glb
 docs/      process/ (concept → Meshy → result screenshots)
@@ -122,7 +135,7 @@ docs/      process/ (concept → Meshy → result screenshots)
   **Model created with Meshy – CC BY 4.0 License.**
 - Code (HTML, CSS, JavaScript): MIT — see [LICENSE](LICENSE).
 - Three.js r160: MIT. GLTFLoader, OrbitControls and BufferGeometryUtils: MIT, Three.js authors.
-- Sunburst Visual (SUNBURST VISUAL) — concept, direction, implementation.
+- MoonHyung Ko / SUNBURST VISUAL — concept, direction, implementation.
 
 The attribution line "Model created with Meshy – CC BY 4.0 License" is also shown in the
 bottom-right corner of the demo itself.
