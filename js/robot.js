@@ -10,7 +10,7 @@ export class Robot {
     this.scene = scene;
     this.assets = assets;
     this.group = new THREE.Group();
-    this.group.position.set(-3.2, 0.02, 0.55);
+    this.group.position.set(-2.45, 0.02, 0.92);
     scene.add(this.group);
 
     this.baseYaw = 0;

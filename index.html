@@ -3,31 +3,37 @@
 <head>
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
-<title>JANGDOK-1: The Rooftop Keeper — 옥상 장독대 관리 로봇 시뮬레이션</title>
-<meta name="description" content="한국 옥상 장독대에서 여섯 개의 장독을 돌보는 한 팔 로봇의 하루를 시뮬레이션합니다. Meshy 6 Lite로 생성한 3D 에셋과 Three.js 실시간 제어." />
+<title>JANGDOK-1: The Rooftop Keeper — a rooftop jar-keeper robot simulation</title>
+<meta name="description" content="An interactive Three.js simulation: a one-armed robot tends six onggi jars on a Korean rooftop through one winter day — opening lids for sunlight, closing them for rain, stirring the fermenting paste. 3D assets modelled with Meshy 6 Lite." />
+<meta name="theme-color" content="#0a0e0d" />
+<link rel="icon" href="favicon.svg" type="image/svg+xml" />
+<link rel="apple-touch-icon" href="favicon.svg" />
+<meta property="og:title" content="JANGDOK-1: The Rooftop Keeper" />
+<meta property="og:description" content="A one-armed robot tends six onggi jars on a Korean rooftop. Open lids for sunlight, close them for rain, stir the jang — live in the browser." />
+<meta property="og:type" content="website" />
 <link rel="stylesheet" href="styles.css" />
 </head>
 <body>
 <div id="app">
   <canvas id="scene"></canvas>
 
-  <!-- 로딩 -->
+  <!-- loading -->
   <div id="loader">
     <div class="loader-inner">
       <div class="loader-mark">JANGDOK<span>-1</span></div>
       <div class="loader-sub">The Rooftop Keeper</div>
       <div class="loader-bar"><i id="loader-bar-fill"></i></div>
-      <div class="loader-status" id="loader-status">장독대를 준비하는 중…</div>
+      <div class="loader-status" id="loader-status" data-i18n="loaderStatus">장독대를 준비하는 중…</div>
     </div>
   </div>
 
-  <!-- 상단 타이틀 -->
+  <!-- title -->
   <header id="titlebar">
     <div class="title-main">JANGDOK-1 <span>· The Rooftop Keeper</span></div>
-    <div class="title-sub">옥상 장독대 관리 로봇 · 실시간 시뮬레이션</div>
+    <div class="title-sub" data-i18n="titleSub">옥상 장독대 관리 로봇 · 실시간 시뮬레이션</div>
   </header>
 
-  <!-- 우측 상단 상태 -->
+  <!-- status -->
   <div id="statuspill">
     <span class="dot" id="mode-dot"></span>
     <span id="mode-label">자동 운전</span>
@@ -35,73 +41,73 @@
     <span id="clock-label">08:12</span>
     <span class="sep"></span>
     <span id="weather-label">맑음</span>
+    <button id="lang-btn" type="button" aria-label="Language">EN</button>
   </div>
 
-  <!-- 좌측: 뚜껑 / 서보 -->
+  <!-- left: lids / servos -->
   <aside id="panel">
     <section class="card" id="jars-card">
-      <h2>장독 <span>JARS · 6</span></h2>
+      <h2><span class="ko-label" data-i18n="h2Jars">장독</span> <span class="code">JARS · 6</span></h2>
       <ul id="jar-list"></ul>
     </section>
     <section class="card" id="servo-card">
-      <h2>서보 관절 <span>SERVO AXES</span></h2>
+      <h2><span class="ko-label" data-i18n="h2Servo">서보 관절</span> <span class="code">SERVO AXES</span></h2>
       <div id="servo-list"></div>
     </section>
   </aside>
 
-  <!-- 하단: 계측 + 로그 -->
+  <!-- bottom: telemetry + log + controls -->
   <footer id="hud">
     <section class="card metrics">
-      <h2>계측 <span>TELEMETRY</span></h2>
+      <h2><span class="ko-label" data-i18n="h2Metrics">계측</span> <span class="code">TELEMETRY</span></h2>
       <div class="metric-grid">
-        <div class="metric"><label>강수량</label><b id="m-rain">0.0</b><small>mm/h</small></div>
-        <div class="metric"><label>습도</label><b id="m-hum">58</b><small>%</small></div>
-        <div class="metric"><label>햇빛</label><b id="m-lux">18.4</b><small>klx</small></div>
-        <div class="metric"><label>기온</label><b id="m-temp">2.4</b><small>°C</small></div>
-        <div class="metric"><label>뚜껑 열림</label><b id="m-open">0</b><small>/ 6</small></div>
+        <div class="metric"><label data-i18n="mRain">강수량</label><b id="m-rain">0.0</b><small>mm/h</small></div>
+        <div class="metric"><label data-i18n="mHum">습도</label><b id="m-hum">58</b><small>%</small></div>
+        <div class="metric"><label data-i18n="mLux">햇빛</label><b id="m-lux">18.4</b><small>klx</small></div>
+        <div class="metric"><label data-i18n="mTemp">기온</label><b id="m-temp">2.4</b><small>°C</small></div>
+        <div class="metric"><label data-i18n="mOpen">뚜껑 열림</label><b id="m-open">0</b><small>/ 6</small></div>
       </div>
     </section>
 
     <section class="card logcard">
-      <h2>동작 로그 <span>ACTION LOG</span></h2>
+      <h2><span class="ko-label" data-i18n="h2Log">동작 로그</span> <span class="code">ACTION LOG</span></h2>
       <ol id="log"></ol>
     </section>
 
     <section class="card controls">
-      <h2>조작 <span>CONTROL</span></h2>
+      <h2><span class="ko-label" data-i18n="h2Controls">조작</span> <span class="code">CONTROL</span></h2>
       <div class="ctrl-row">
-        <label class="ctrl-label">시간 <b id="time-readout">08:12</b></label>
-        <input id="time-slider" type="range" min="5" max="22" step="0.05" value="8.2" />
+        <label class="ctrl-label"><span data-i18n="ctrlTime">시간</span> <b id="time-readout">08:12</b></label>
+        <input id="time-slider" type="range" min="5" max="22" step="0.05" value="8.2" aria-label="Time of day" />
       </div>
       <div class="ctrl-row btn-row" id="weather-btns">
-        <button data-w="clear" class="on">맑음</button>
-        <button data-w="cloud">흐림</button>
-        <button data-w="rain">비</button>
-        <button data-w="snow">눈</button>
+        <button data-w="clear" class="on" data-i18n="wClear">맑음</button>
+        <button data-w="cloud" data-i18n="wCloud">흐림</button>
+        <button data-w="rain" data-i18n="wRain">비</button>
+        <button data-w="snow" data-i18n="wSnow">눈</button>
       </div>
       <div class="ctrl-row btn-row">
         <button id="mode-btn" class="on wide">자동 운전</button>
-        <button id="stir-btn" class="wide">장 젓기</button>
+        <button id="stir-btn" class="wide" data-i18n="btnStir">장 젓기</button>
       </div>
       <div class="ctrl-row btn-row" id="cam-btns">
-        <button data-c="hero" class="on">히어로</button>
-        <button data-c="jar">장독</button>
-        <button data-c="arm">팔</button>
-        <button data-c="wide">전체</button>
+        <button data-c="hero" class="on" data-i18n="camHero">히어로</button>
+        <button data-c="jar" data-i18n="camJar">장독</button>
+        <button data-c="arm" data-i18n="camArm">팔</button>
+        <button data-c="wide" data-i18n="camWide">전체</button>
       </div>
       <div class="ctrl-row btn-row">
         <button id="speed-btn" class="wide">속도 ×1</button>
-        <button id="hud-min-btn" class="wide">패널 접기</button>
+        <button id="hud-min-btn" class="wide" data-i18n="panelHide">패널 접기</button>
       </div>
+      <div id="credit-inline">Model created with Meshy – CC BY 4.0 License · Three.js r160 · SUNBURST VISUAL</div>
     </section>
   </footer>
 
-  <div id="hint">장독을 눌러 뚜껑을 여닫거나, 시간을 끌어 하루를 넘겨 보세요.</div>
+  <div id="hint" data-i18n="hint">장독을 눌러 뚜껑을 여닫거나, 시간을 끌어 하루를 넘겨 보세요.</div>
   <div id="caption"><span id="caption-ko"></span><span id="caption-en"></span></div>
 
-  <div id="credit">
-    Model created with Meshy – CC BY 4.0 License · Three.js r160 · SUNBURST VISUAL
-  </div>
+  <div id="credit">Model created with Meshy – CC BY 4.0 License · Three.js r160 · SUNBURST VISUAL</div>
 </div>
 
 <script type="importmap">

@@ -8,6 +8,7 @@ import { JarSet } from './jars.js';
 import { Robot } from './robot.js';
 import { Hud } from './hud.js';
 import { clamp, lerp, smoothstep, easeInOut, hhmm } from './util.js';
+import { t, jarLabel, getLang, setLang, applyStatic } from './i18n.js';
 
 /* ---------------- 오류 수집 (검증용) ---------------- */
 window.__errors = [];
@@ -51,22 +52,29 @@ const sim = {
 };
 
 const WEATHER = {
-  clear: { cloud: 0.0, rain: 0, snow: 0, label: '맑음' },
-  cloud: { cloud: 0.78, rain: 0, snow: 0, label: '흐림' },
-  rain: { cloud: 0.92, rain: 1, snow: 0, label: '비' },
-  snow: { cloud: 0.8, rain: 0, snow: 1, label: '눈' },
+  clear: { cloud: 0.0, rain: 0, snow: 0, label: 'wClear' },
+  cloud: { cloud: 0.78, rain: 0, snow: 0, label: 'wCloud' },
+  rain: { cloud: 0.92, rain: 1, snow: 0, label: 'wRain' },
+  snow: { cloud: 0.8, rain: 0, snow: 1, label: 'wSnow' },
 };
+
+/** 장독 표기: "02 Soybean paste" — 언어 전환에 따라 바뀐다 */
+function jarTag(jar) {
+  return `${String(jar.id + 1).padStart(2, '0')} ${jarLabel(jar)}`;
+}
+/** 로그에는 렌더 시점에 이름을 계산하도록 함수를 넘긴다 */
+const jarTagOf = (jar) => () => jarTag(jar);
 
 /* ---------------- 자산 ---------------- */
 const assets = {};
 const MANIFEST = [
-  ['robot', 'robot.glb', 'up', '로봇 몸체', 84],
-  ['armLink', 'arm-link.glb', 'link', '팔 링크', 40],
-  ['gripper', 'gripper.glb', 'tool', '그리퍼', 44, true],
-  ['jar', 'jar.glb', 'up', '장독', 56],
-  ['lid', 'lid.glb', 'up', '뚜껑', 40],
+  ['robot', 'robot.glb', 'up', 'assetRobot', 84],
+  ['armLink', 'arm-link.glb', 'link', 'assetArm', 40],
+  ['gripper', 'gripper.glb', 'tool', 'assetGripper', 44, true],
+  ['jar', 'jar.glb', 'up', 'assetJar', 56],
+  ['lid', 'lid.glb', 'up', 'assetLid', 40],
   // 널판 홈을 살리려고 감면 격자를 촘촘히(약 20mm 셀) 잡는다.
-  ['bench', 'bench.glb', 'up', '평상', 160],
+  ['bench', 'bench.glb', 'up', 'assetBench', 160],
 ];
 
 function setProgress(p, text) {
@@ -78,7 +86,7 @@ function setProgress(p, text) {
 async function loadAssets() {
   let done = 0;
   for (const [key, file, mode, label, grid, flip] of MANIFEST) {
-    setProgress(done / MANIFEST.length, `${label} 불러오는 중…`);
+    setProgress(done / MANIFEST.length, t('logLoad', { label: t(label) }));
     try {
       let geo = await loadGeometry(CFG.assetBase + file);
       const before = geo.index ? geo.index.count / 3 : geo.attributes.position.count / 3;
@@ -103,7 +111,7 @@ async function loadAssets() {
     assets.basin = fallbackGeometry('basin');
     assets.basin.source = 'procedural';
   }
-  setProgress(1, '씬 구성 중…');
+  setProgress(1, t('logBuilding'));
 }
 
 /* ---------------- 씬 ---------------- */
@@ -192,10 +200,16 @@ async function boot() {
   initInteraction();
 
   robot.group.updateMatrixWorld(true);
-  robot.aimAt(new THREE.Vector3(-3.05, 0.74, 1.52));
+  // 기본 자세: 팔을 접어 그리퍼를 몸 가까이 둔다(벤치를 가리키지 않도록)
+  robot.aimAt(new THREE.Vector3(0.42, 0.78, 0.66).applyMatrix4(robot.group.matrixWorld));
   document.getElementById('loader').classList.add('hide');
-  hud.addLog('JANGDOK-1 기동 · 자동 운전', 'act');
-  hud.addLog('6개 장독 · 뚜껑 전부 닫힘');
+  applyStatic();
+  document.getElementById('lang-btn').textContent = t('langBtn');
+  document.getElementById('mode-btn').textContent = sim.mode === 'auto' ? t('modeAuto') : t('modeManual');
+  document.getElementById('speed-btn').textContent = t('speedN', { n: sim.speed });
+  document.getElementById('hud-min-btn').textContent = t('panelHide');
+  hud.addLog('logBoot', {}, 'act');
+  hud.addLog('logAllClosed');
   setTimeout(() => document.getElementById('hint')?.classList.add('gone'), 12000);
 
   animate();
@@ -208,7 +222,7 @@ function applyWeather(w, silent = false) {
   sim.cloud = c.cloud;
   weather.setTargets({ rain: c.rain, snow: c.snow });
   document.querySelectorAll('#weather-btns button').forEach((b) => b.classList.toggle('on', b.dataset.w === w));
-  if (!silent) hud.addLog(`${c.label}으로 전환`, '');
+  if (!silent) hud.addLog('logWeather', { w: () => t(c.label) });
 }
 
 function updateSim(dt) {
@@ -221,7 +235,7 @@ function updateSim(dt) {
       sim.hour = CFG.time.min;
       sim.day++;
       sim.lastStir = -99;
-      hud.addLog(`— ${sim.day}일차 — 뚜껑 점검 시작`, '');
+      hud.addLog('logDay', { day: sim.day });
     }
   }
 
@@ -274,21 +288,21 @@ function supervise(dt, t) {
   // 비/눈 → 열린 뚜껑부터 닫기
   if (raining && openJars.length) {
     const j = openJars[0];
-    hud.addLog(`${sim.snow > 0.2 ? '눈' : '비'} 감지 · ${String(j.id + 1).padStart(2, '0')} ${j.name} 뚜껑 닫기`, 'warn');
+    hud.addLog('logPrecipClose', { what: () => t(sim.snow > 0.2 ? 'snow' : 'rain'), jar: jarTagOf(j) }, 'warn');
     queueClose(j);
     return;
   }
   // 해 → 뚜껑 열기 (오전~오후)
   if (sunny && openJars.length < 4 && closedJars.length && sim.hour > 8.0 && sim.hour < 16.4) {
     const j = closedJars[Math.floor(Math.random() * closedJars.length)];
-    hud.addLog(`햇빛 ${(sim.lux / 1000).toFixed(0)}klx · ${String(j.id + 1).padStart(2, '0')} ${j.name} 뚜껑 열기`, 'act');
+    hud.addLog('logSunOpen', { klx: (sim.lux / 1000).toFixed(0), jar: jarTagOf(j) }, 'act');
     queueOpen(j);
     return;
   }
   // 저녁 → 전부 닫기
   if ((sim.hour > 17.0 || sim.hour < 7.0) && openJars.length) {
     const j = openJars[0];
-    hud.addLog(`해 저묾 · ${String(j.id + 1).padStart(2, '0')} ${j.name} 뚜껑 닫기`, '');
+    hud.addLog('logSunsetClose', { jar: jarTagOf(j) });
     queueClose(j);
     return;
   }
@@ -296,7 +310,7 @@ function supervise(dt, t) {
   if (openJars.length && sim.hour - sim.lastStir > 1.15 && sim.hour > 9 && sim.hour < 16.5) {
     const j = openJars[Math.floor(Math.random() * openJars.length)];
     sim.lastStir = sim.hour;
-    hud.addLog(`${String(j.id + 1).padStart(2, '0')} ${j.name} 젓기 주기 도래`, '');
+    hud.addLog('logStirDue', { jar: jarTagOf(j) });
     queueStir(j);
   }
 }
@@ -334,8 +348,8 @@ function queueOpen(jar) {
     jar.openAmount = 1;
     jar.state = 'open';
     await robot._retract(tok);
-    hud.addLog(`${String(jar.id + 1).padStart(2, '0')} ${jar.name} 뚜껑 열림`);
-    hud.caption('뚜껑을 열어 햇빛을 들인다', 'open the lid · let the light in');
+    hud.addLog('logLidOpen', { jar: jarTagOf(jar) });
+    hud.caption(t('capOpen'), 'open the lid · let the light in');
   }).catch(() => {});
 }
 
@@ -367,8 +381,8 @@ function queueClose(jar) {
     jar.openAmount = 0;
     jar.state = 'closed';
     await robot._retract(tok);
-    hud.addLog(`${String(jar.id + 1).padStart(2, '0')} ${jar.name} 뚜껑 닫힘`);
-    hud.caption('비를 피해 뚜껑을 닫는다', 'close the lid · keep the rain out');
+    hud.addLog('logLidClosed', { jar: jarTagOf(jar) });
+    hud.caption(t('capClose'), 'close the lid · keep the rain out');
   }).catch(() => {});
 }
 
@@ -400,8 +414,8 @@ function queueStir(jar) {
     robot.ladle.visible = false;
     robot.grip(false);
     await robot._retract(tok);
-    hud.addLog(`${String(jar.id + 1).padStart(2, '0')} ${jar.name} 젓기 완료 · ${turns}회전`);
-    hud.caption('장을 젓는다 · 발효는 기다림이다', 'stir the jang · waiting is caring');
+    hud.addLog('logStirDone', { jar: jarTagOf(jar), n: turns });
+    hud.caption(t('capStir'), 'stir the jang · waiting is caring');
   }).catch(() => {});
 }
 
@@ -418,10 +432,18 @@ function pose(jar) {
 
 /* ---------------- 카메라 ---------------- */
 const PRESETS = {
-  hero: { pos: [4.95, 2.25, 5.05], tgt: [-0.55, 1.02, -2.45] },
+  hero: { pos: [5.95, 2.32, 6.45], tgt: [0.05, 0.96, -2.5] },
   jar: { pos: [4.85, 1.95, 2.35], tgt: [1.35, 0.95, -2.65] },
   arm: { pos: [2.7, 1.95, 2.1], tgt: [0.4, 1.0, -1.5], follow: true },
-  wide: { pos: [7.4, 3.5, 7.6], tgt: [0, 0.8, -2.2] },
+  wide: { pos: [8.1, 4.05, 8.3], tgt: [0.55, 0.82, -2.55] },
+};
+
+// 세로 화면(폰)에서는 가로 화각이 좁아 여섯 장독이 한 화면에 들어오지 않는다.
+// 하단 시트 위쪽만 보이므로 목표점을 장독 높이에 두고 더 가까이 붙는다.
+const PORTRAIT = {
+  hero: { pos: [4.55, 2.4, 3.9], tgt: [0.75, 0.55, -2.72] },
+  jar: { pos: [3.75, 2.15, 1.75], tgt: [0.55, 0.55, -2.8] },
+  wide: { pos: [6.6, 2.6, 5.2], tgt: [0.5, 0.55, -2.8] },
 };
 let camTween = null;
 let activeCam = 'hero';
@@ -435,11 +457,17 @@ function setCameraPreset(name, instant = false) {
   activeCam = name;
   const p = PRESETS[name];
   if (!p) return;
-  const k = deviceScale();
-  const pos = new THREE.Vector3(...p.pos).multiplyScalar(k);
-  pos.y = p.pos[1] * (0.9 + k * 0.12);
-  const tgt = new THREE.Vector3(...p.tgt);
-  if (camera.aspect < 0.9) tgt.y += 0.45;
+  const portrait = camera.aspect < 0.85 && PORTRAIT[name];
+  let pos, tgt;
+  if (portrait) {
+    pos = new THREE.Vector3(...portrait.pos);
+    tgt = new THREE.Vector3(...portrait.tgt);
+  } else {
+    const k = deviceScale();
+    pos = new THREE.Vector3(...p.pos).multiplyScalar(k);
+    pos.y = p.pos[1] * (0.9 + k * 0.12);
+    tgt = new THREE.Vector3(...p.tgt);
+  }
   document.querySelectorAll('#cam-btns button').forEach((b) => b.classList.toggle('on', b.dataset.c === name));
   if (instant) {
     camera.position.copy(pos);
@@ -472,7 +500,7 @@ function initControls() {
   const slider = document.getElementById('time-slider');
   slider.addEventListener('input', () => {
     sim.hour = Number(slider.value);
-    hud.addLog(`시간 이동 ${hhmm(sim.hour)}`);
+    hud.addLog('logTime', { t: hhmm(sim.hour) });
   });
 
   document.querySelectorAll('#weather-btns button').forEach((b) => {
@@ -483,9 +511,9 @@ function initControls() {
 
   document.getElementById('mode-btn').addEventListener('click', (e) => {
     sim.mode = sim.mode === 'auto' ? 'manual' : 'auto';
-    e.currentTarget.textContent = sim.mode === 'auto' ? '자동 운전' : '수동 조작';
+    e.currentTarget.textContent = sim.mode === 'auto' ? t('modeAuto') : t('modeManual');
     e.currentTarget.classList.toggle('on', sim.mode === 'auto');
-    hud.addLog(sim.mode === 'auto' ? '자동 운전 시작' : '수동 조작 전환 · 장독을 눌러 제어', sim.mode === 'auto' ? 'act' : 'warn');
+    hud.addLog(sim.mode === 'auto' ? 'logAutoOn' : 'logManualOn', {}, sim.mode === 'auto' ? 'act' : 'warn');
   });
 
   document.getElementById('stir-btn').addEventListener('click', () => {
@@ -493,23 +521,35 @@ function initControls() {
     const jar = (cand.length ? cand : jars.list)[Math.floor(Math.random() * (cand.length || jars.list.length))];
     if (jar.openAmount < 0.6) queueOpen(jar);
     else queueStir(jar);
-    hud.addLog(`수동 지시 · ${String(jar.id + 1).padStart(2, '0')} ${jar.name} 젓기`, 'act');
+    hud.addLog('logManualStir', { jar: jarTagOf(jar) }, 'act');
     sim.lastStir = sim.hour;
   });
 
   document.getElementById('speed-btn').addEventListener('click', (e) => {
     sim.speed = sim.speed === 1 ? 2 : sim.speed === 2 ? 4 : sim.speed === 4 ? 0 : 1;
-    e.currentTarget.textContent = sim.speed === 0 ? '일시 정지' : `속도 ×${sim.speed}`;
-    hud.addLog(sim.speed === 0 ? '시간 정지' : `시간 ×${sim.speed}`);
+    e.currentTarget.textContent = sim.speed === 0 ? t('speedPaused') : t('speedN', { n: sim.speed });
+    hud.addLog(sim.speed === 0 ? 'logTimePaused' : 'logTimeSpeed', { n: sim.speed });
   });
 
   document.getElementById('hud-min-btn').addEventListener('click', (e) => {
     document.body.classList.toggle('hud-min');
-    e.currentTarget.textContent = document.body.classList.contains('hud-min') ? '패널 펼치기' : '패널 접기';
+    e.currentTarget.textContent = document.body.classList.contains('hud-min') ? t('panelShow') : t('panelHide');
   });
 
   document.querySelectorAll('#cam-btns button').forEach((b) => {
     b.addEventListener('click', () => setCameraPreset(b.dataset.c));
+  });
+
+  document.getElementById('lang-btn').addEventListener('click', () => {
+    setLang(getLang() === 'ko' ? 'en' : 'ko');
+  });
+  document.addEventListener('langchange', () => {
+    document.getElementById('lang-btn').textContent = t('langBtn');
+    document.getElementById('mode-btn').textContent = sim.mode === 'auto' ? t('modeAuto') : t('modeManual');
+    document.getElementById('speed-btn').textContent = sim.speed === 0 ? t('speedPaused') : t('speedN', { n: sim.speed });
+    document.getElementById('hud-min-btn').textContent = document.body.classList.contains('hud-min') ? t('panelShow') : t('panelHide');
+    document.getElementById('time-readout').textContent = hhmm(sim.hour);
+    hud.refresh();
   });
 }
 
@@ -531,15 +571,15 @@ function initInteraction() {
     if (!jar) return;
     if (sim.mode === 'auto') {
       sim.mode = 'manual';
-      document.getElementById('mode-btn').textContent = '수동 조작';
+      document.getElementById('mode-btn').textContent = t('modeManual');
       document.getElementById('mode-btn').classList.remove('on');
-      hud.addLog('수동 조작 전환 · 장독을 눌러 제어', 'warn');
+      hud.addLog('logManualOn', {}, 'warn');
     }
     if (jar.openAmount > 0.5) {
-      hud.addLog(`수동 지시 · ${String(jar.id + 1).padStart(2, '0')} ${jar.name} 뚜껑 닫기`, 'act');
+      hud.addLog('logManualClose', { jar: jarTagOf(jar) }, 'act');
       queueClose(jar);
     } else {
-      hud.addLog(`수동 지시 · ${String(jar.id + 1).padStart(2, '0')} ${jar.name} 뚜껑 열기`, 'act');
+      hud.addLog('logManualOpen', { jar: jarTagOf(jar) }, 'act');
       queueOpen(jar);
     }
   });
@@ -646,6 +686,6 @@ window.__JANGDOK = {
 boot().catch((e) => {
   window.__errors.push('boot: ' + (e?.message || e));
   const s = document.getElementById('loader-status');
-  if (s) s.textContent = '로드 실패: ' + (e?.message || e);
+  if (s) s.textContent = t('logBootFail') + (e?.message || e);
   console.error(e);
 });
