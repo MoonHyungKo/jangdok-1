@@ -273,7 +273,7 @@ function jarOpenCount() {
   return jars.list.filter((j) => j.openAmount > 0.85 || j.carried).length;
 }
 
-function supervise(dt, t) {
+function supervise(dt, now) {   // 주의: 매개변수 이름 t는 i18n의 t()와 겹친다
   if (sim.mode !== 'auto') return;
   lastSupervise += dt;
   if (lastSupervise < SUPERVISE_EVERY) return;
