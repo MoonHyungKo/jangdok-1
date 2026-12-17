@@ -201,7 +201,7 @@ async function boot() {
 
   robot.group.updateMatrixWorld(true);
   // 기본 자세: 팔을 접어 그리퍼를 몸 가까이 둔다(벤치를 가리키지 않도록)
-  robot.aimAt(new THREE.Vector3(0.42, 0.78, 0.66).applyMatrix4(robot.group.matrixWorld));
+  robot.aimAt(new THREE.Vector3(0.35, 0.55, 0.95).applyMatrix4(robot.group.matrixWorld));
   document.getElementById('loader').classList.add('hide');
   applyStatic();
   document.getElementById('lang-btn').textContent = t('langBtn');
