@@ -29,7 +29,7 @@ const STR = {
     logLoad: '{label} 불러오는 중…',
     logBoot: 'JANGDOK-1 기동 · 자동 운전',
     logAllClosed: '6개 장독 · 뚜껑 전부 닫힘',
-    logWeather: '{w}으로 전환',
+    logWeather: '날씨 → {w}',
     logDay: '— {day}일차 — 뚜껑 점검 시작',
     logPrecipClose: '{what} 감지 · {jar} 뚜껑 닫기',
     logSunOpen: '햇빛 {klx}klx · {jar} 뚜껑 열기',
@@ -100,7 +100,7 @@ const STR = {
     capOpen: 'open the lid · let the light in',
     capClose: 'close the lid · keep the rain out',
     capStir: 'stir the jang · waiting is caring',
-    rain: 'rain', snow: 'snow',
+    rain: 'Rain', snow: 'Snow',
   },
 };
 
