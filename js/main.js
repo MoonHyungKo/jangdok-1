@@ -440,10 +440,11 @@ const PRESETS = {
 
 // 세로 화면(폰)에서는 가로 화각이 좁아 여섯 장독이 한 화면에 들어오지 않는다.
 // 하단 시트 위쪽만 보이므로 목표점을 장독 높이에 두고 더 가까이 붙는다.
+// 폰(아주 좁은 세로)과 태블릿(세로에 가까운 4:3)은 화각이 달라 목표점을 따로 둔다.
 const PORTRAIT = {
-  hero: { pos: [4.55, 2.4, 3.9], tgt: [0.75, 0.55, -2.72] },
-  jar: { pos: [3.75, 2.15, 1.75], tgt: [0.55, 0.55, -2.8] },
-  wide: { pos: [6.6, 2.6, 5.2], tgt: [0.5, 0.55, -2.8] },
+  hero: { pos: [4.55, 2.4, 3.9], tgt: [0.75, 0.55, -2.72], mid: { pos: [5.4, 2.55, 5.1], tgt: [0.35, 0.6, -2.75] } },
+  jar: { pos: [3.75, 2.15, 1.75], tgt: [0.55, 0.55, -2.8], mid: { pos: [4.4, 2.3, 2.9], tgt: [0.5, 0.6, -2.8] } },
+  wide: { pos: [6.6, 2.6, 5.2], tgt: [0.5, 0.55, -2.8], mid: { pos: [7.4, 2.85, 6.4], tgt: [0.35, 0.6, -2.8] } },
 };
 let camTween = null;
 let activeCam = 'hero';
@@ -460,8 +461,9 @@ function setCameraPreset(name, instant = false) {
   const portrait = camera.aspect < 0.85 && PORTRAIT[name];
   let pos, tgt;
   if (portrait) {
-    pos = new THREE.Vector3(...portrait.pos);
-    tgt = new THREE.Vector3(...portrait.tgt);
+    const variant = camera.aspect >= 0.62 && portrait.mid ? portrait.mid : portrait;
+    pos = new THREE.Vector3(...variant.pos);
+    tgt = new THREE.Vector3(...variant.tgt);
   } else {
     const k = deviceScale();
     pos = new THREE.Vector3(...p.pos).multiplyScalar(k);
