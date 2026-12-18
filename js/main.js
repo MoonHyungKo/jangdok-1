@@ -288,7 +288,9 @@ function supervise(dt, now) {   // 주의: 매개변수 이름 t는 i18n의 t()�
   // 비/눈 → 열린 뚜껑부터 닫기
   if (raining && openJars.length) {
     const j = openJars[0];
-    hud.addLog('logPrecipClose', { what: () => t(sim.snow > 0.2 ? 'snow' : 'rain'), jar: jarTagOf(j) }, 'warn');
+    // 무엇이 감지됐는지는 '그때' 정해진다 — 함수로 두면 눈이 온 뒤 비 로그까지 '눈'으로 다시 그려진다.
+    const precipKey = sim.snow > 0.2 ? 'snow' : 'rain';
+    hud.addLog('logPrecipClose', { what: () => t(precipKey), jar: jarTagOf(j) }, 'warn');
     queueClose(j);
     return;
   }
